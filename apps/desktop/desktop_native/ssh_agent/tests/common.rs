@@ -92,7 +92,7 @@ pub fn always_approving_agent(
         .returning(|_| Ok(true));
     requester
         .expect_request_list_approval()
-        .returning(|| Ok(true));
+        .returning(|_| Ok(true));
     BitwardenSSHAgent::new(InMemoryEncryptedKeyStore::new(), requester)
 }
 
@@ -247,7 +247,7 @@ pub fn always_denying_agent() -> BitwardenSSHAgent<InMemoryEncryptedKeyStore, Mo
         .returning(|_| Ok(false));
     requester
         .expect_request_list_approval()
-        .returning(|| Ok(false));
+        .returning(|_| Ok(false));
     BitwardenSSHAgent::new(InMemoryEncryptedKeyStore::new(), requester)
 }
 
@@ -296,7 +296,7 @@ mockall::mock! {
             request: SignApprovalRequest,
         ) -> Result<bool, ApprovalError>;
 
-        async fn request_list_approval(&self) -> Result<bool, ApprovalError>;
+        async fn request_list_approval(&self, request_id: u64) -> Result<bool, ApprovalError>;
     }
 }
 
@@ -438,10 +438,12 @@ pub fn counting_approving_agent(
             Ok(true)
         });
     let list_calls = calls.clone();
-    requester.expect_request_list_approval().returning(move || {
-        list_calls.fetch_add(1, Ordering::SeqCst);
-        Ok(true)
-    });
+    requester
+        .expect_request_list_approval()
+        .returning(move |_| {
+            list_calls.fetch_add(1, Ordering::SeqCst);
+            Ok(true)
+        });
     let agent = BitwardenSSHAgent::new(InMemoryEncryptedKeyStore::new(), requester);
     agent.replace(keys).expect("failed to replace test keys");
     (agent, calls)
